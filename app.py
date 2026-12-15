@@ -148,10 +148,25 @@ for col in numeric_cols:
 # Remove rows where the target is unavailable; preserve all other rows and report missingness.
 rows_before = len(df)
 df = df.dropna(subset=["Exited"]).copy()
+if df.empty:
+    st.error("No usable customer records remain after removing rows with a missing Exited value.")
+    st.stop()
+
+# Validate binary fields instead of silently clipping invalid values into 0 or 1.
+for col in ["Exited", "HasCrCard", "IsActiveMember"]:
+    observed = set(df[col].dropna().unique().tolist())
+    invalid = sorted(value for value in observed if value not in (0, 1))
+    if invalid:
+        st.error(
+            f"Invalid values found in {col}: {invalid}. "
+            "This field must contain only 0 or 1 (blank values are handled separately). "
+            "Please correct the CSV and upload it again."
+        )
+        st.stop()
+
 df["Exited"] = df["Exited"].astype(int)
-df["Exited"] = df["Exited"].clip(0, 1)
 for col in ["HasCrCard", "IsActiveMember"]:
-    df[col] = df[col].fillna(0).clip(0, 1).astype(int)
+    df[col] = df[col].fillna(0).astype(int)
 df["NumOfProducts"] = df["NumOfProducts"].fillna(0).clip(lower=0)
 df["Balance"] = df["Balance"].fillna(0).clip(lower=0)
 df["EstimatedSalary"] = df["EstimatedSalary"].fillna(0).clip(lower=0)
